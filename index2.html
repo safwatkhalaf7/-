@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة القضايا الذكي</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0f172a', // slate-900
+                        secondary: '#b45309', // amber-700
+                        accent: '#f59e0b', // amber-500
+                        surface: '#ffffff',
+                        background: '#f1f5f9', // slate-100
+                    },
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* تحسين شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* تأثير الزجاج */
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* تنسيقات الطباعة */
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background-color: white; }
+            .card { box-shadow: none !important; border: 1px solid #ddd !important; }
+            table { width: 100% !important; font-size: 10pt; border: 1px solid #000; }
+            th { background-color: #eee !important; color: #000 !important; -webkit-print-color-adjust: exact; }
+            td, th { border: 1px solid #000 !important; padding: 4px; }
+            .table-container { overflow: visible !important; height: auto !important; }
+        }
+
+        /* حركة التحميل */
+        .loader {
+            border-top-color: #b45309;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <header class="sticky top-0 z-40 bg-primary/95 backdrop-blur-md shadow-lg text-white transition-all duration-300 no-print">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-gradient-to-br from-accent to-secondary rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-900/20 transform hover:scale-105 transition">
+                    <i class="fa-solid fa-scale-balanced fa-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">نظام إدارة القضايا</h1>
+                    <p class="text-[11px] text-slate-300 font-light">لوحة التحكم المركزية للبيانات القانونية</p>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition shadow-inner">
+                    <i class="fa-regular fa-bell"></i>
+                </button>
+                <button class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition shadow-inner">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto p-4 md:p-6 space-y-8">
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 no-print relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full -mr-16 -mt-16 transition-transform group-hover:scale-110"></div>
+                
+                <h2 class="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-secondary"></i>
+                    استيراد البيانات
+                </h2>
+
+                <div class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center hover:border-accent hover:bg-orange-50/30 transition duration-300 cursor-pointer relative" id="dropZone">
+                    <input type="file" id="excelInput" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                    <div class="space-y-3">
+                        <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-2 group-hover:bg-white group-hover:text-accent group-hover:shadow-md transition">
+                            <i class="fa-solid fa-file-excel fa-2x"></i>
+                        </div>
+                        <h3 class="text-slate-600 font-semibold">اضغط هنا لرفع ملف Excel</h3>
+                        <p class="text-xs text-slate-400">أو قم بسحب وإفلات الملف هنا</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex justify-between items-center">
+                    <span id="fileName" class="text-sm text-slate-500 font-medium bg-slate-100 px-3 py-1 rounded-full"><i class="fa-solid fa-circle-info mr-1"></i> لم يتم اختيار ملف</span>
+                    <button onclick="loadDemoData()" class="text-xs font-bold text-secondary hover:text-accent hover:underline flex items-center gap-1 transition">
+                        <i class="fa-solid fa-flask"></i> تجربة بيانات توضيحية
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl shadow-lg p-6 text-white flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-white/5 rounded-full blur-2xl"></div>
+                
+                <div>
+                    <p class="text-slate-400 text-sm font-medium mb-1">إجمالي القضايا المسجلة</p>
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="recordCount" class="text-5xl font-bold tracking-tight text-white">0</h3>
+                        <span class="text-sm text-accent font-medium">قضية</span>
+                    </div>
+                </div>
+
+                <div class="mt-8 space-y-3 z-10">
+                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                        <span>نسبة الإنجاز</span>
+                        <span>75%</span> </div>
+                    <div class="w-full bg-slate-700 rounded-full h-2 overflow-hidden">
+                        <div class="bg-gradient-to-r from-accent to-secondary h-2 rounded-full" style="width: 75%"></div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2 text-left">آخر تحديث: <span id="lastUpdate">-</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+            
+            <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 no-print">
+                
+                <div class="flex-grow max-w-2xl w-full">
+                    <div class="flex gap-2">
+                        <div class="relative flex-grow">
+                            <input type="text" id="searchInput" placeholder="ابحث برقم القضية، الاسم، أو أي تفاصيل..." 
+                                class="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition shadow-sm text-sm">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+                        </div>
+                        <select id="searchColumn" class="w-40 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-secondary text-slate-600 font-medium cursor-pointer">
+                            <option value="all">كل الأعمدة</option>
+                        </select>
+                        <button onclick="performSearch()" class="bg-secondary hover:bg-orange-800 text-white px-5 rounded-xl transition shadow-md shadow-orange-900/10">
+                            <i class="fa-solid fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 w-full md:w-auto justify-end">
+                    <button onclick="openAddModal()" class="bg-primary hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition shadow-lg shadow-slate-900/20">
+                        <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">إضافة جديد</span>
+                    </button>
+                    
+                    <div class="h-10 w-px bg-slate-300 mx-1"></div>
+
+                    <div class="flex bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+                        <button onclick="exportToWord()" class="px-3 py-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition" title="تصدير Word">
+                            <i class="fa-solid fa-file-word fa-lg"></i>
+                        </button>
+                        <button onclick="exportToExcel()" class="px-3 py-1.5 rounded-lg text-green-600 hover:bg-green-50 transition" title="تصدير Excel">
+                            <i class="fa-solid fa-file-excel fa-lg"></i>
+                        </button>
+                        <button onclick="printTable()" class="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition" title="طباعة">
+                            <i class="fa-solid fa-print fa-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-[600px] table-container relative bg-white">
+                <table id="dataTable" class="w-full text-right border-collapse min-w-[1000px]">
+                    <thead class="bg-slate-100 sticky top-0 z-20 shadow-sm text-slate-700">
+                        <tr id="tableHeader" class="text-sm font-bold">
+                            <th class="p-5 text-center text-slate-400 font-normal">
+                                <div class="flex flex-col items-center gap-2">
+                                    <i class="fa-solid fa-table-cells fa-2x opacity-20"></i>
+                                    <span>بانتظار البيانات...</span>
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="text-sm text-slate-600 divide-y divide-slate-100">
+                        </tbody>
+                </table>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500 font-medium">
+                <div id="showingText">عرض 0 سجل</div>
+                <div>تم التصميم بواسطة نظام إدارة القضايا</div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="addModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeAddModal()"></div>
+        
+        <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+            <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl transform scale-95 opacity-0 transition-all duration-300 pointer-events-auto flex flex-col max-h-[90vh]" id="modalContent">
+                
+                <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 rounded-t-2xl">
+                    <h3 class="text-lg font-bold text-primary flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-secondary"></i> إضافة سجل جديد
+                    </h3>
+                    <button onclick="closeAddModal()" class="text-slate-400 hover:text-red-500 transition w-8 h-8 rounded-full flex items-center justify-center hover:bg-red-50">
+                        <i class="fa-solid fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 overflow-y-auto custom-scrollbar space-y-4" id="modalFormContent">
+                    </div>
+
+                <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex justify-end gap-3">
+                    <button onclick="closeAddModal()" class="px-5 py-2 bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 font-medium transition">إلغاء</button>
+                    <button onclick="saveNewCase()" class="px-5 py-2 bg-secondary text-white rounded-xl hover:bg-orange-800 font-bold shadow-lg shadow-orange-900/10 transition flex items-center gap-2">
+                        <i class="fa-regular fa-save"></i> حفظ البيانات
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="print-only hidden mt-8 text-center border-t pt-4">
+        <p class="font-bold mb-1">تقرير القضايا</p>
+        <p class="text-sm text-gray-500" id="printDate"></p>
+    </div>
+
+    <script>
+        let globalData = [];
+        let filteredData = [];
+        let headers = [];
+
+        // بيانات تجريبية
+        const demoData = [
+            { "م": 1, "رقم الحصر": 1023, "رقم القضية": 5501, "سنة القضية": 2023, "النوع": "جناية", "التهمة": "سرقة", "تاريخ الورود": "2023-01-15", "الحالة": "قيد التحقيق", "العضو المحقق": "أحمد محمد" },
+            { "م": 2, "رقم الحصر": 1045, "رقم القضية": 5520, "سنة القضية": 2023, "النوع": "جنحة", "التهمة": "مشاجرة", "تاريخ الورود": "2023-02-10", "الحالة": "محفوظة", "العضو المحقق": "خالد علي" },
+            { "م": 3, "رقم الحصر": 1102, "رقم القضية": 6005, "سنة القضية": 2024, "النوع": "إداري", "التهمة": "شكوى", "تاريخ الورود": "2024-01-05", "الحالة": "متداول", "العضو المحقق": "سارة أحمد" },
+            { "م": 4, "رقم الحصر": 1150, "رقم القضية": 6100, "سنة القضية": 2024, "النوع": "جناية", "التهمة": "تزوير", "تاريخ الورود": "2024-02-20", "الحالة": "إحالة", "العضو المحقق": "محمود حسن" },
+        ];
+
+        // تهيئة الأحداث
+        document.getElementById('excelInput').addEventListener('change', handleFileSelect, false);
+        
+        // تفعيل السحب والإفلات الجمالي
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('excelInput');
+
+        fileInput.addEventListener('dragenter', () => dropZone.classList.add('border-accent', 'bg-orange-50'));
+        fileInput.addEventListener('dragleave', () => dropZone.classList.remove('border-accent', 'bg-orange-50'));
+        fileInput.addEventListener('drop', () => dropZone.classList.remove('border-accent', 'bg-orange-50'));
+
+        function loadDemoData() {
+            globalData = demoData;
+            headers = Object.keys(demoData[0]);
+            initializeSystem(globalData);
+            document.getElementById('fileName').innerHTML = '<span class="text-secondary font-bold">نمط التجربة (Demo Mode)</span>';
+            Swal.fire({
+                icon: 'success',
+                title: 'تم تحميل البيانات التجريبية',
+                showConfirmButton: false,
+                timer: 1500,
+                toast: true,
+                position: 'top-start'
+            });
+        }
+
+        function handleFileSelect(evt) {
+            const file = evt.target.files[0];
+            if (file) {
+                document.getElementById('fileName').innerHTML = `<i class="fa-solid fa-file-excel text-green-600"></i> ${file.name}`;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = e.target.result;
+                    const workbook = XLSX.read(data, {type: 'binary'});
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet, {defval:""});
+                    
+                    if (json.length > 0) {
+                        globalData = json;
+                        headers = Object.keys(json[0]);
+                        initializeSystem(globalData);
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'تم استيراد الملف بنجاح!',
+                            text: `تم تحميل ${json.length} سجل.`,
+                            confirmButtonColor: '#b45309'
+                        });
+                    } else {
+                        Swal.fire('تنبيه', 'الملف فارغ!', 'warning');
+                    }
+                };
+                reader.readAsBinaryString(file);
+            }
+        }
+
+        function initializeSystem(data) {
+            populateSearchDropdown();
+            filteredData = [...data];
+            renderTable(filteredData);
+            updateStats();
+            document.getElementById('lastUpdate').innerText = new Date().toLocaleDateString('ar-EG');
+        }
+
+        function populateSearchDropdown() {
+            const select = document.getElementById('searchColumn');
+            select.innerHTML = '<option value="all">كل الأعمدة</option>';
+            headers.forEach(header => {
+                const option = document.createElement('option');
+                option.value = header;
+                option.textContent = header;
+                select.appendChild(option);
+            });
+        }
+
+        function renderTable(data) {
+            const thead = document.getElementById('tableHeader');
+            const tbody = document.getElementById('tableBody');
+            
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="100%" class="text-center p-8 text-slate-400 flex flex-col items-center gap-2"><i class="fa-regular fa-folder-open fa-2x"></i><span>لا توجد بيانات مطابقة</span></td></tr>';
+                return;
+            }
+
+            // رسم العناوين
+            headers.forEach(header => {
+                const th = document.createElement('th');
+                th.className = "p-4 text-sm font-bold text-slate-700 bg-slate-100 border-b border-slate-200 whitespace-nowrap text-right sticky top-0";
+                th.textContent = header;
+                thead.appendChild(th);
+            });
+
+            // رسم الصفوف
+            data.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-orange-50/50 transition duration-150 group";
+                
+                headers.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = "p-4 text-sm text-slate-600 border-b border-slate-100 whitespace-nowrap group-hover:text-slate-800";
+                    
+                    if (header === "م") {
+                        td.innerHTML = `<span class="bg-slate-100 text-slate-500 text-xs font-bold px-2 py-1 rounded-md">${index + 1}</span>`;
+                    } else {
+                        // تلوين ذكي للحالة إذا وجد عمود اسمه الحالة
+                        if(header.includes('حالة') || header.includes('تصرف')) {
+                            const val = row[header];
+                            let colorClass = 'bg-slate-100 text-slate-600';
+                            if(val.includes('حفظ')) colorClass = 'bg-green-100 text-green-700';
+                            if(val.includes('تحقيق')) colorClass = 'bg-blue-100 text-blue-700';
+                            if(val.includes('إحالة') || val.includes('جناية')) colorClass = 'bg-red-100 text-red-700';
+                            
+                            td.innerHTML = `<span class="${colorClass} px-2 py-1 rounded-full text-xs font-bold">${val}</span>`;
+                        } else {
+                            td.textContent = row[header] !== undefined ? row[header] : "";
+                        }
+                    }
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const column = document.getElementById('searchColumn').value;
+
+            if (query.trim() === "") {
+                filteredData = [...globalData];
+            } else {
+                filteredData = globalData.filter(row => {
+                    if (column === 'all') {
+                        return Object.values(row).some(val => String(val).toLowerCase().includes(query));
+                    } else {
+                        return String(row[column]).toLowerCase().includes(query);
+                    }
+                });
+            }
+            renderTable(filteredData);
+            updateStats();
+        }
+
+        function updateStats() {
+            const count = filteredData.length;
+            const total = globalData.length;
+            
+            // عداد
+            const el = document.getElementById("recordCount");
+            el.innerText = count;
+            // يمكن إضافة أنيميشن هنا
+            
+            document.getElementById('showingText').innerHTML = `عرض <span class="font-bold text-primary">${count}</span> من إجمالي <span class="font-bold text-primary">${total}</span> سجل`;
+        }
+
+        // --- Modal Logic ---
+        function openAddModal() {
+            if (headers.length === 0) {
+                Swal.fire('تنبيه', 'يرجى رفع ملف Excel أو تحميل البيانات التجريبية أولاً.', 'info');
+                return;
+            }
+
+            const formContent = document.getElementById('modalFormContent');
+            formContent.innerHTML = '';
+
+            headers.forEach(header => {
+                if (header === 'م') return;
+
+                const div = document.createElement('div');
+                let fieldInput = '';
+
+                const baseClass = "w-full px-4 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition text-sm bg-slate-50 focus:bg-white";
+
+                if (header.includes('تاريخ')) {
+                    fieldInput = `<input type="date" id="input_${header}" class="${baseClass}">`;
+                } else if (header.includes('سنة')) {
+                    const currentYear = new Date().getFullYear();
+                    let options = '';
+                    for (let i = currentYear + 1; i >= 2000; i--) {
+                        options += `<option value="${i}" ${i === currentYear ? 'selected' : ''}>${i}</option>`;
+                    }
+                    fieldInput = `<select id="input_${header}" class="${baseClass}">${options}</select>`;
+                } else {
+                    fieldInput = `<input type="text" id="input_${header}" class="${baseClass}" placeholder="أدخل ${header}">`;
+                }
+
+                div.innerHTML = `
+                    <label class="block text-slate-700 text-xs font-bold mb-1.5 text-right">${header}</label>
+                    ${fieldInput}
+                `;
+                formContent.appendChild(div);
+            });
+
+            const modal = document.getElementById('addModal');
+            const modalContent = document.getElementById('modalContent');
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('addModal');
+            const modalContent = document.getElementById('modalContent');
+            
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function saveNewCase() {
+            const newRow = {};
+            newRow['م'] = globalData.length + 1;
+
+            let valid = true;
+            headers.forEach(header => {
+                if (header === 'م') return;
+                const input = document.getElementById(`input_${header}`);
+                if (input) {
+                    newRow[header] = input.value;
+                }
+            });
+
+            globalData.push(newRow);
+            performSearch();
+            closeAddModal();
+            
+            Swal.fire({
+                icon: 'success',
+                title: 'تم الحفظ',
+                text: 'تمت إضافة القضية الجديدة بنجاح',
+                timer: 2000,
+                showConfirmButton: false
+            });
+        }
+
+        // --- Export Functions ---
+        function exportToExcel() {
+            if (filteredData.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات للتصدير', 'warning');
+            const ws = XLSX.utils.json_to_sheet(filteredData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "البيانات");
+            XLSX.writeFile(wb, "Report_Cases.xlsx");
+        }
+
+function exportToWord() {
+            if (filteredData.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات للتصدير', 'warning');
+            
+            const tableHTML = document.getElementById('dataTable').outerHTML;
+            
+            // بداية ملف الوورد
+            const preHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export HTML To Doc</title><style>table{border-collapse:collapse;width:100%;font-family:Arial;} th, td{border:1px solid black; padding:5px; text-align:right;}</style></head><body dir='rtl'>";
+            
+            // (مهم جداً) تصحيح وسوم الإغلاق هنا بإضافة الشرطة المائلة العكسية
+            const postHtml = "<\/body><\/html>";
+            
+            const html = preHtml + tableHTML + postHtml;
+
+            const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+            
+            // إنشاء رابط التحميل
+            const url = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(html);
+            const downloadLink = document.createElement("a");
+            document.body.appendChild(downloadLink);
+            
+            if(navigator.msSaveOrOpenBlob){
+                navigator.msSaveOrOpenBlob(blob, 'Report_Cases.doc');
+            } else {
+                downloadLink.href = url;
+                downloadLink.download = 'Report_Cases.doc';
+                downloadLink.click();
+            }
+            
+            document.body.removeChild(downloadLink);
+        }
+
+        function printTable() {
+            document.getElementById('printDate').innerText = new Date().toLocaleString('ar-EG');
+            window.print();
+        }
+    </script>
+</body>
+</html>
